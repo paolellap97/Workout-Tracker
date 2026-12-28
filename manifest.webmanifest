@@ -1,0 +1,21 @@
+{
+ "name": "Ghisa Workout",
+ "short_name": "Ghisa",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#f5f3f0",
+ "theme_color": "#22262a",
+ "icons": [
+  {
+   "src": "icon-180.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#22262a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<title>Ghisa, diario di allenamento</title>
+<style>
+:root{--bg:#f5f3f0;--card:#fff;--ink:#22262a;--mut:#6b6660;--line:#dedad4;--acc:#b34700;--red:#c62828;--blue:#1d5fc4;--head:#22262a;color-scheme:light}
+:root[data-theme=dark]{--bg:#141618;--card:#1f2225;--ink:#eeebe7;--mut:#a8a29b;--line:#383d42;--acc:#ff9a47;--red:#ff6b6b;--blue:#73a9ff;--head:#2a2f34;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;padding:0 0 calc(76px + env(safe-area-inset-bottom))}
+main{max-width:640px;margin:auto;padding:12px}
+header{background:var(--head);border-bottom:4px solid #ff7a1a;color:#fff;padding:12px max(12px,calc((100% - 616px)/2))}header button{background:transparent;color:#fff;border-color:#ffffff66}
+header{padding-top:calc(12px + env(safe-area-inset-top))!important;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+h1{margin:0 auto 0 0;font:700 1.6rem Bahnschrift,"Arial Narrow",sans-serif}
+h2{font-size:1.05rem;margin:0 0 8px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0;min-height:40px}
+button{cursor:pointer}.pri,.on{background:var(--acc);border-color:var(--acc);color:var(--card)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}.row>.g{flex:1}
+.n{width:72px}input[type=checkbox]{width:20px;height:20px;min-height:0;vertical-align:middle;accent-color:var(--acc)}input[placeholder="kg zavorra"]{width:110px}.mut{color:var(--mut);font-size:.9rem}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;min-height:60px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal button{padding:4px 0;min-height:48px}
+.cal .sun,.sun{color:var(--red)}.cal .sat,.sat{color:var(--blue)}
+.cal .hol{color:var(--red);background:#e5393526}
+.cal .sel{border:2px solid var(--ink)}
+.cal button::after{content:"";display:block;width:7px;height:7px;margin:2px auto 0;border-radius:50%}
+.cal .done::after{background:var(--acc)}
+.slot{border-left:4px solid var(--acc);padding-left:10px;margin:12px 0}
+svg{width:100%;height:auto}svg text{font-size:10px;fill:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:.85rem;text-align:right}td,th{padding:4px;border-bottom:1px solid var(--line)}
+.big{font:700 5rem/1.1 Bahnschrift,"Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;text-align:center}
+.work{background:var(--acc);color:var(--card);border-radius:8px}.rest{background:#2e7d4f;color:var(--card);border-radius:8px}
+</style></head><body>
+<header><h1>🏋️ Ghisa Workout</h1>
+<button onclick="theme()">Tema</button><button onclick="exp()">Esporta</button><button onclick="imp.click()">Importa</button>
+<input type="file" id="imp" accept=".json" hidden onchange="load(this)"></header>
+<main id="main"></main>
+<nav id="nav"></nav>
+<script>
+const KEY='ghisa1',$=id=>document.getElementById(id),p=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()),pd=s=>new Date(s+'T12:00');
+const add=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return iso(d)};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let seq=Date.now();const uid=()=>++seq,today=()=>iso(new Date());
+const empty=()=>({w:[],ex:[],sc:[],log:{}});
+function demo(){const t=today(),o=empty();o.demo=true;
+ [[20,'07:30',78.4],[18,'19:10',79.2],[13,'07:20',78.1],[11,'14:00',78.8],[6,'07:40',77.9],[4,'19:30',78.6],[1,'07:15',77.6]].forEach(([n,h,kg])=>o.w.push({id:uid(),d:add(t,-n),t:h,kg}));
+ o.ex=[{id:1,n:'PULLUP'},{id:2,n:'DIP'},{id:3,n:'SQUAT'},{id:4,n:'PUSHUP'}];
+ o.sc=[{id:5,n:'Scheda 1',g:'A',slots:[{type:'SR',items:[{ex:1,sets:3,reps:'5',zv:true,note:'presa supina'},{ex:2,sets:3,reps:'8'}]},{type:'AMRAP',min:10,items:[{ex:4,reps:'10'},{ex:3,reps:'15'}]}]},
+  {id:6,n:'Scheda 1',g:'B',slots:[{type:'EMOM',min:10,items:[{ex:3,reps:'8'},{ex:4,reps:'12'}]}]}];
+ o.log[add(t,-2)]={name:'Scheda 1 - Giorno A',slots:structuredClone(o.sc[0].slots),res:{'0.0.0':'5','0.0.1':'5','0.0.2':'3'}};
+ return o}
+let db,warn='';
+try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){warn='Memoria del browser non disponibile o dati illeggibili.'}
+db=db||demo();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){warn='Salvataggio non riuscito: usa Esporta per non perdere i dati.'}}
+let tab='peso',sub='cal',month=today().slice(0,7),sel=today(),filt='',ed=null,pesEdit=null;
+const go=()=>{render();scrollTo(0,0)},commit=()=>{save();render()};
+function ask(b,fn){if(b.dataset.ok)return fn();const t=b.textContent;b.dataset.ok=1;b.textContent='Confermi?';setTimeout(()=>{delete b.dataset.ok;b.textContent=t},3000)}
+const btn=(label,act,cls='')=>`<button class="${cls}" onclick="${act}">${label}</button>`;
+const del=(act,label='Elimina')=>btn(label,`ask(this,()=>{${act}})`);
+
+/* PESO */
+const BANDS=[['Mattina','#d98c00'],['Pomeriggio','#0f8f7e'],['Sera','#c2448f'],['Notte','#4b74d9']];
+const band=t=>{const h=+t.slice(0,2);return h>=5&&h<12?0:h>=12&&h<18?1:h>=18&&h<23?2:3};
+const monday=s=>add(s,-((pd(s).getDay()+6)%7));
+const it=s=>pd(s).toLocaleDateString('it-IT',{day:'numeric',month:'short'});
+function peso(){
+ const f=pesEdit||{d:today(),t:new Date().toTimeString().slice(0,5),kg:''};
+ const list=db.w.filter(w=>!filt||w.d===filt).sort((a,b)=>(b.d+b.t).localeCompare(a.d+a.t));
+ let last='';
+ return `<section><h2>${f.id?'Modifica pesata':'Nuova pesata'}</h2><div class="row">
+ <input type="date" id="wd" class="g" value="${f.d}"><input type="time" id="wt" value="${f.t}">
+ <input type="number" id="wk" class="n" step="0.1" min="1" inputmode="decimal" placeholder="kg" value="${f.kg}">
+ ${btn('Salva pesata','saveW()','pri')}${f.id?btn('Annulla','pesEdit=null;render()'):''}</div></section>
+ <section><h2>Media settimanale per fascia (kg)</h2>${chart()}</section>
+ <section><h2>Pesate</h2><div class="row"><input type="date" class="g" value="${filt}" onchange="filt=this.value;render()">${btn('Tutte',"filt='';render()")}</div>
+ ${list.map(w=>{const head=w.d!==last?`<p><b>${it(last=w.d)} ${w.d.slice(0,4)}</b></p>`:'';return head+`<div class="row"><span class="g">${w.t}, ${BANDS[band(w.t)][0]}: <b>${+w.kg} kg</b></span>${btn('Modifica',`pesEdit={...db.w.find(x=>x.id===${+w.id})};go()`)}${del(`db.w=db.w.filter(x=>x.id!==${+w.id});commit()`)}</div>`}).join('')||'<p class="mut">Nessuna pesata. Aggiungine una qui sopra.</p>'}</section>`}
+function saveW(){const d=$('wd').value,t=$('wt').value,kg=+$('wk').value;if(!d||!t||!(kg>0))return alertMsg('Inserisci data, ora e peso.');
+ const w={id:pesEdit?.id||uid(),d,t,kg};db.w=db.w.filter(x=>x.id!==w.id).concat(w);pesEdit=null;commit()}
+function chart(){
+ if(!db.w.length)return '<p class="mut">Il grafico compare dopo la prima pesata.</p>';
+ const end=monday(db.w.map(w=>w.d).sort().pop()),weeks=[...Array(8)].map((_,i)=>add(end,(i-7)*7));
+ const data=BANDS.map((_,b)=>weeks.map(m=>{const v=db.w.filter(w=>band(w.t)===b&&monday(w.d)===m).map(w=>+w.kg);return v.length?v.reduce((a,c)=>a+c)/v.length:null}));
+ const all=data.flat().filter(v=>v!==null),lo=Math.min(...all)-.5,hi=Math.max(...all)+.5;
+ const x=i=>40+i*40,y=v=>150-(v-lo)/(hi-lo)*135;
+ let s=[lo,(lo+hi)/2,hi].map(v=>`<line x1="34" x2="335" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="2" y="${y(v)+3}">${v.toFixed(1)}</text>`).join('');
+ s+=weeks.map((m,i)=>`<text x="${x(i)}" y="${i%2?178:167}" text-anchor="middle">${it(m)}</text>`).join('');
+ data.forEach((vals,b)=>{const c=BANDS[b][1];let path='',prev=false;vals.forEach((v,i)=>{if(v===null){prev=false;return}path+=(prev?'L':'M')+x(i)+' '+y(v);prev=true;s+=`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${c}"/>`});s+=`<path d="${path}" fill="none" stroke="${c}" stroke-width="2"/>`});
+ return `<svg viewBox="0 0 340 184" role="img" aria-label="Andamento del peso">${s}</svg><table><tr><th>Settimana</th>${BANDS.map(b=>`<th style="color:${b[1]}">${b[0].slice(0,4)}.</th>`).join('')}</tr>
+ ${weeks.map((m,i)=>data.some(d=>d[i]!==null)?`<tr><td>${it(m)}</td>${data.map(d=>`<td>${d[i]===null?'–':d[i].toFixed(1)}</td>`).join('')}</tr>`:'').join('')}</table>`}
+
+/* CALENDARIO */
+function holiday(s){const y=+s.slice(0,4),a=y%19,b=y/100|0,c=y%100,h=(19*a+b-(b/4|0)-((b-((b+8)/25|0)+1)/3|0)+15)%30,l=(32+2*(b%4)+2*(c/4|0)-h-c%4)%7,m=(a+11*h+22*l)/451|0,n=h+l-7*m+114,easter=y+'-'+p(n/31|0)+'-'+p(n%31+1);
+ const F={'01-01':'Capodanno','01-06':'Epifania','04-25':'Liberazione','05-01':'Festa del lavoro','06-02':'Festa della Repubblica','08-15':'Ferragosto','11-01':'Ognissanti','12-08':'Immacolata','12-25':'Natale','12-26':'Santo Stefano'};
+ if(y>=2026)F['10-04']='San Francesco';
+ return s===easter?'Pasqua':s===add(easter,1)?'Lunedì dell’Angelo':F[s.slice(5)]}
+const trained=d=>Object.values(db.log[d]?.res||{}).some(v=>String(v).trim());
+const scName=s=>s.n+' - Giorno '+s.g,exOf=id=>db.ex.find(e=>e.id===+id)||{n:'Esercizio eliminato'};
+const exLabel=x=>{const e=exOf(x.ex);return esc([e.n,x.note].filter(Boolean).join(', '))};
+function calendar(){
+ const first=month+'-01',off=(pd(first).getDay()+6)%7,[y,m]=month.split('-').map(Number),days=new Date(y,m,0).getDate();
+ let cells=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map((d,i)=>`<b class="${i==6?'sun':i==5?'sat':''}">${d}</b>`).join('')+'<i></i>'.repeat(off);
+ for(let i=1;i<=days;i++){const d=month+'-'+p(i),w=pd(d).getDay(),h=holiday(d);
+  cells+=`<button data-d="${d}" title="${h||''}" class="${w==0?'sun':w==6?'sat':''} ${h?'hol':''} ${d===sel?'sel':''} ${trained(d)?'done':''}" onclick="sel='${d}';render()">${i}</button>`}
+ const L=db.log[sel],h=holiday(sel);
+ return `<section><div class="row">${btn('‹','move(-1)')}<b class="g" style="text-align:center">${pd(first).toLocaleDateString('it-IT',{month:'long',year:'numeric'})}</b>${btn('›','move(1)')}</div><div class="cal">${cells}</div></section>
+ <section><h2>${it(sel)} ${h?`<span class="sun">${h}</span>`:''}</h2>
+ ${L?`<div class="row"><b class="g">${esc(L.name)}</b>${del('delete db.log[sel];commit()','Rimuovi')}</div>${L.slots.map((s,i)=>logSlot(s,i,L.res)+(s.rs&&i<L.slots.length-1?`<p class="mut">⏱ Recupero prima dello slot successivo: ${+s.rs} s</p>`:'')).join('')}<p class="mut">I risultati si salvano mentre scrivi.</p>`
+ :db.sc.length?`<div class="row"><select id="pick" class="g">${db.sc.map(s=>`<option value="${+s.id}">${esc(scName(s))}</option>`).join('')}</select>${btn('Usa questa scheda','assign()','pri')}</div>`:'<p class="mut">Crea prima una scheda nella sezione Schede.</p>'}</section>`}
+function move(n){const d=pd(month+'-15');d.setMonth(d.getMonth()+n);month=iso(d).slice(0,7);render()}
+function assign(){const s=db.sc.find(x=>x.id===+$('pick').value);db.log[sel]={name:scName(s),slots:structuredClone(s.slots),res:{}};commit()}
+const inp=(k,res,ph,cls='n')=>`<input class="${cls}" placeholder="${ph}" aria-label="${ph}" value="${esc(res[k])}" oninput="setR('${k}',this.value)">`;
+const restTxt=x=>x===''||x==null||isNaN(x)?'':x>60?'oltre il minuto':'recupero '+(60-x)+' s';
+function setR(k,v){db.log[sel].res[k]=v;save();document.querySelector(`[data-d="${sel}"]`)?.classList.toggle('done',trained(sel));const r=$('r'+k);if(r)r.textContent=restTxt(v)}
+const NAMES={SR:'Set e rep',T:'A tempo',AMRAP:'AMRAP',EMOM:'EMOM',SS:'Superset'},serie=s=>s.type==='SR'||s.type==='T';
+function logSlot(s,i,res){
+ if(s.type==='SS'){const n=+s.sets||3;return `<div class="slot"><h2>Superset, ${n} serie${s.rsr?', rec. '+(+s.rsr)+' s':''}</h2>${[...Array(n)].map((_,r)=>`<p><b>Serie ${r+1}</b></p>`+s.items.map((x,j)=>{const k=i+'.'+j+'.'+r;return `<div class="row"><span class="g">${exLabel(x)} × ${esc(x.reps)}</span>${inp(k,res,'fatte')}${x.zv?inp(k+'.kg',res,'kg zavorra'):''}</div>`}).join('')).join('')}</div>`}
+ const title=serie(s)?NAMES[s.type]:s.type+', '+(+s.min)+' minuti';
+ return `<div class="slot"><h2>${title}</h2>${s.items.map((x,j)=>{const k=i+'.'+j;
+  if(serie(s))return `<div>${exLabel(x)} <span class="mut">${+x.sets}×${esc(x.reps)}${s.type==='T'?' s':''}${x.rs?', rec. '+(+x.rs)+' s tra le serie':''}</span>${x.zv?[...Array(+x.sets||0)].map((_,n)=>`<div class="row"><span>Set ${n+1}</span>${inp(k+'.'+n,res,s.type==='T'?'sec':'rep')}${inp(k+'.'+n+'.kg',res,'kg')}<span class="mut">kg zavorra</span></div>`).join(''):`<div class="row">${[...Array(+x.sets||0)].map((_,n)=>inp(k+'.'+n,res,'Set '+(n+1)+(s.type==='T'?' sec':''))).join('')}</div>`}</div>`;
+  if(s.type==='EMOM')return `<div class="row"><span class="g">Minuto ${j+1}: ${exLabel(x)} × ${esc(x.reps)}</span>${inp(k,res,'sec')}<span class="mut" id="r${k}">${restTxt(res[k])}</span>${x.zv?inp(k+'.kg',res,'kg zavorra'):''}</div>`;
+  return `<div class="row"><span class="g">${esc(x.reps)} × ${exLabel(x)}</span>${x.zv?inp(k+'.kg',res,'kg zavorra'):''}</div>`}).join('')}
+ ${s.type==='AMRAP'?`<div class="row">${inp(i+'.r',res,'Round')}${inp(i+'.n',res,'Rep parziali e note','g')}</div>`:''}</div>`}
+
+/* SCHEDE */
+function schede(){
+ if(!ed)return `<section><h2>Schede</h2>${db.sc.map(s=>`<div class="row"><span class="g">${esc(scName(s))}</span>${btn('Modifica',`ed=structuredClone(db.sc.find(x=>x.id===${+s.id}));go()`)}${del(`db.sc=db.sc.filter(x=>x.id!==${+s.id});commit()`)}</div>`).join('')}
+ ${btn('Nuova scheda',"ed={id:uid(),n:'Scheda 1',g:'A',slots:[]};go()",'pri')}</section>`;
+ const num=(path,v,l)=>`<label>${l} <input type="number" min="1" class="n" value="${+v}" onchange="${path}=+this.value"></label>`;
+ const rec=(path,v,l)=>`<label>${l} <input type="number" min="0" class="n" placeholder="sec" value="${+v||''}" onchange="${path}=+this.value"></label>`;
+ return `<section><div class="row"><input class="g" value="${esc(ed.n)}" aria-label="Nome scheda" onchange="ed.n=this.value"><label>Giorno <input class="n" value="${esc(ed.g)}" onchange="ed.g=this.value"></label></div>
+ ${ed.slots.map((s,i)=>`<div class="slot"><div class="row"><select aria-label="Modalità" onchange="ed.slots[${i}].type=this.value;render()">${Object.keys(NAMES).map(t=>`<option value="${t}" ${t===s.type?'selected':''}>${NAMES[t]}</option>`).join('')}</select>
+ ${s.type==='SS'?num(`ed.slots[${i}].sets`,s.sets||3,'Serie')+rec(`ed.slots[${i}].rsr`,s.rsr,'Recupero tra le serie (secondi)'):!serie(s)?num(`ed.slots[${i}].min`,s.min||10,'Minuti'):''}${i?btn('↑ Su',`moveSlot(${i},-1)`):''}${i<ed.slots.length-1?btn('↓ Giù',`moveSlot(${i},1)`):''}${del(`ed.slots.splice(${i},1);render()`,'Togli slot')}</div>
+ ${s.items.map((x,j)=>`<div class="row"><b class="g">${esc(exOf(x.ex).n)}</b>${btn('✕',`ed.slots[${i}].items.splice(${j},1);render()`)}</div>
+ <div class="row"><label><input type="checkbox" ${x.zv?'checked':''} onchange="ed.slots[${i}].items[${j}].zv=this.checked;render()"> Zavorrato</label>${serie(s)?num(`ed.slots[${i}].items[${j}].sets`,x.sets,'Set'):''}<label>${s.type==='T'?'Secondi':'Rep/tempo'} <input class="n" value="${esc(x.reps)}" onchange="ed.slots[${i}].items[${j}].reps=this.value"></label></div>
+ ${serie(s)?`<div class="row">${rec(`ed.slots[${i}].items[${j}].rs`,x.rs,'Recupero tra le serie (secondi)')}</div>`:''}
+ <div class="row"><input class="g" placeholder="Note (es. presa supina)" aria-label="Note" value="${esc(x.note)}" onchange="ed.slots[${i}].items[${j}].note=this.value"></div>`).join('<hr>')}
+ <div class="row"><input class="g" id="add${i}" list="exl" placeholder="Scegli o scrivi un esercizio"><label><input type="checkbox" id="mo${i}"> Zavorrato</label>${btn('Aggiungi',`addItem(${i})`)}</div>${i<ed.slots.length-1?`<div class="row">${rec(`ed.slots[${i}].rs`,s.rs,'Recupero dopo lo slot (s)')}</div>`:''}</div>`).join('')}
+ <datalist id="exl">${sorted().map(e=>`<option value="${esc(e.n)}">`).join('')}</datalist>
+ <div class="row">${btn('Aggiungi slot',"ed.slots.push({type:'SR',min:10,items:[]});render()")}${btn('Salva scheda','saveSc()','pri')}${btn('Annulla','ed=null;render()')}</div></section>`}
+function moveSlot(i,d){const a=ed.slots;[a[i],a[i+d]]=[a[i+d],a[i]];render()}
+const sorted=()=>[...db.ex].sort((a,b)=>a.n.localeCompare(b.n,'it',{sensitivity:'base'}));
+function addItem(i){const n=$('add'+i).value.trim();if(!n)return;let e=db.ex.find(x=>x.n.toLowerCase()===n.toLowerCase());if(!e){db.ex.push(e={id:uid(),n});save()}ed.slots[i].items.push({ex:e.id,sets:3,reps:'8',zv:$('mo'+i).checked});render()}
+function saveSc(){if(ed.slots.some(s=>s.type==='SS'&&s.items.length<2))return alertMsg('Un superset richiede almeno due esercizi.'),scrollTo(0,0);db.sc=db.sc.some(s=>s.id===ed.id)?db.sc.map(s=>s.id===ed.id?ed:s):db.sc.concat(ed);ed=null;commit()}
+
+/* ESERCIZI */
+function esercizi(){const row=(e,id)=>`<div class="row"><input class="g" id="en${id}" placeholder="Nome (obbligatorio)" value="${esc(e.n)}">${btn(id?'Salva':'Aggiungi esercizio',`saveEx(${id})`,id?'':'pri')}${id?del(`db.ex=db.ex.filter(x=>x.id!==${id});commit()`):''}</div>`;
+ return `<section><h2>Nuovo esercizio</h2>${row({},0)}</section><section><h2>Disponibili</h2>${sorted().map(e=>row(e,+e.id)+'<hr>').join('')}</section>`}
+function saveEx(id){const n=$('en'+id).value.trim();if(!n)return alertMsg('Il nome è obbligatorio.');const e={id:id||uid(),n};db.ex=id?db.ex.map(x=>x.id===id?e:x):db.ex.concat(e);commit()}
+
+/* TIMER */
+let cd={dur:90,left:90000,end:0},tb={work:20,rest:10,rounds:8,el:0,start:0,key:''},ac;
+const mmss=ms=>{const s=Math.ceil(ms/1000);return p(s/60|0)+':'+p(s%60)};
+function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
+function beep(n){navigator.vibrate?.(Array(n).fill([200,100]).flat());if(!ac)return;for(let i=0;i<n;i++){const o=ac.createOscillator();o.connect(ac.destination);o.frequency.value=880;o.start(ac.currentTime+i*.3);o.stop(ac.currentTime+i*.3+.2)}}
+function tbState(){const el=tb.el+(tb.start?Date.now()-tb.start:0),w=tb.work*1000,c=w+tb.rest*1000,tot=c*tb.rounds-tb.rest*1000;
+ if(el>=tot)return{ph:'Completato',r:tb.rounds,left:0};const pos=el%c;return{ph:pos<w?'Lavoro':'Recupero',r:(el/c|0)+1,left:pos<w?w-pos:c-pos}}
+function timer(){
+ const f=(k,l)=>`<label>${l} <input type="number" min="${k==='rest'?0:1}" class="n" value="${tb[k]}" onchange="tb.${k}=Math.max(${k==='rest'?0:1},+this.value||0);tbReset()"></label>`;
+ return `<section><h2>Recupero</h2><div class="big" id="cdv">${mmss(cd.left)}</div>
+ <div class="row">${[30,60,90,120,180].map(s=>btn(mmss(s*1000),`setCd(${s})`)).join('')}</div>
+ <div class="row"><label>Min <input type="number" min="0" class="n" id="cm" value="${cd.dur/60|0}"></label><label>Sec <input type="number" min="0" class="n" id="cs" value="${cd.dur%60}"></label>${btn('Imposta',"setCd((+$('cm').value||0)*60+(+$('cs').value||0))")}</div>
+ <div class="row">${btn(cd.end?'Pausa':'Avvia','cdToggle()','pri g')}${btn('Azzera','setCd(cd.dur)')}</div></section>
+ <section><h2>Tabata</h2><div id="tbv"></div><div class="row">${f('work','Lavoro s')}${f('rest','Recupero s')}${f('rounds','Round')}</div>
+ <div class="row">${btn(tb.start?'Pausa':'Avvia','tbToggle()','pri g')}${btn('Azzera','tbReset()')}</div></section>`}
+function setCd(s){if(s>0){cd={dur:s,left:s*1000,end:0};render()}}
+function cdToggle(){unlock();if(cd.end){cd.left=Math.max(0,cd.end-Date.now());cd.end=0}else{if(!cd.left)cd.left=cd.dur*1000;cd.end=Date.now()+cd.left}render()}
+function tbToggle(){unlock();if(tb.start){tb.el+=Date.now()-tb.start;tb.start=0}else{if(tbState().ph==='Completato')tb.el=0;tb.start=Date.now();if(!tb.el)beep(1)}render()}
+function tbReset(){tb.el=tb.start=0;tb.key='';render()}
+function tick(){
+ if(cd.end){cd.left=Math.max(0,cd.end-Date.now());if(!cd.left){cd.end=0;beep(3);if(tab==='timer')render()}}
+ const s=tbState(),key=s.ph+s.r;
+ if(tb.start){if(tb.key&&key!==tb.key)beep(s.ph==='Completato'?3:1);tb.key=key;if(s.ph==='Completato'){tb.el+=Date.now()-tb.start;tb.start=0;if(tab==='timer')render()}}
+ if($('cdv'))$('cdv').textContent=cd.left?mmss(cd.left):'Fine';
+ if($('tbv')){$('tbv').className=s.ph==='Lavoro'?'work':s.ph==='Recupero'?'rest':'';$('tbv').innerHTML=`<div style="text-align:center">${s.ph}, round ${s.r} di ${tb.rounds}</div><div class="big">${mmss(s.left)}</div>`}}
+
+/* GENERALE */
+let msg='';
+function alertMsg(t){msg=t;render()}
+function theme(){const dark=document.documentElement.dataset.theme!=='dark';db.theme=dark?'dark':'light';document.documentElement.dataset.theme=db.theme;save()}
+function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));a.download='allenamenti-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+async function load(el){try{const o=JSON.parse(await el.files[0].text());if(!Array.isArray(o.w)||!Array.isArray(o.ex)||!Array.isArray(o.sc)||!o.log)throw 0;
+ db=o;ed=pesEdit=null;msg='Dati importati.';commit()}catch(e){alertMsg('File non valido: scegli un JSON esportato da questa app.')}el.value=''}
+function render(){
+ $('nav').innerHTML=[['peso','Peso'],['allen','Calendario allenamenti'],['timer','Timer']].map(([k,l])=>btn(l,`tab='${k}';go()`,tab===k?'on':'')).join('');
+ let h=warn||msg?`<section role="status">${warn||msg}</section>`:'';msg='';
+ if(db.demo)h+=`<section><div class="row"><span class="g mut">Stai vedendo dati di esempio.</span>${del('db=empty();ed=pesEdit=null;commit()','Cancella gli esempi')}</div></section>`;
+ if(tab==='allen')h+=`<div class="row">${[['cal','Calendario'],['sc','Schede'],['ex','Esercizi']].map(([k,l])=>btn(l,`sub='${k}';go()`,'g '+(sub===k?'on':''))).join('')}</div>`+(sub==='cal'?calendar():sub==='sc'?schede():esercizi());
+ else h+=tab==='peso'?peso():timer();
+ $('main').innerHTML=h;tick()}
+document.documentElement.dataset.theme=db.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
+setInterval(tick,200);render();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
