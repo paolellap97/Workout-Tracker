@@ -37,7 +37,7 @@ table{width:100%;border-collapse:collapse;font-size:.85rem;text-align:right}td,t
 .big{font:700 5rem/1.1 Bahnschrift,"Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;text-align:center}
 .work{background:var(--acc);color:var(--card);border-radius:8px}.rest{background:#2e7d4f;color:var(--card);border-radius:8px}
 </style></head><body>
-<header><h1>🏋️ Ghisa Workout</h1>
+<header><h1>🏋️ Ghisa Workout <small style="font-size:.8rem">v3</small></h1>
 <button onclick="theme()">Tema</button><button onclick="exp()">Esporta</button><button onclick="imp.click()">Importa</button>
 <input type="file" id="imp" accept=".json" hidden onchange="load(this)"></header>
 <main id="main"></main>
@@ -122,6 +122,7 @@ function setR(k,v){db.log[sel].res[k]=v;save();document.querySelector(`[data-d="
 const NAMES={SR:'Set e rep',T:'A tempo',AMRAP:'AMRAP',EMOM:'EMOM',SS:'Superset'},serie=s=>s.type==='SR'||s.type==='T';
 function logSlot(s,i,res){
  if(s.type==='SS'){const n=+s.sets||3;return `<div class="slot"><h2>Superset, ${n} serie${s.rsr?', rec. '+(+s.rsr)+' s':''}</h2>${[...Array(n)].map((_,r)=>`<p><b>Serie ${r+1}</b></p>`+s.items.map((x,j)=>{const k=i+'.'+j+'.'+r;return `<div class="row"><span class="g">${exLabel(x)} × ${esc(x.reps)}</span>${inp(k,res,'fatte')}${x.zv?inp(k+'.kg',res,'kg zavorra'):''}</div>`}).join('')).join('')}</div>`}
+ if(s.type==='EMOM'){const n=+s.giri||3,len=s.items.length;return `<div class="slot"><h2>EMOM, ${n} giri (${n*len} minuti)</h2>${[...Array(n)].map((_,r)=>`<p><b>Giro ${r+1}</b></p>`+s.items.map((x,j)=>{const k=i+'.'+j+'.'+r;if(!r&&res[k]==null&&res[i+'.'+j]!=null)res[k]=res[i+'.'+j];return `<div class="row"><span class="g">Minuto ${r*len+j+1}: ${esc(x.reps)} × ${exLabel(x)}</span>${inp(k,res,'sec')}<span class="mut" id="r${k}">${restTxt(res[k])}</span>${x.zv?inp(k+'.kg',res,'kg zavorra'):''}</div>`}).join('')).join('')}</div>`}
  const title=serie(s)?NAMES[s.type]:s.type+', '+(+s.min)+' minuti';
  return `<div class="slot"><h2>${title}</h2>${s.items.map((x,j)=>{const k=i+'.'+j;
   if(serie(s))return `<div>${exLabel(x)} <span class="mut">${+x.sets}×${esc(x.reps)}${s.type==='T'?' s':''}${x.rs?', rec. '+(+x.rs)+' s tra le serie':''}</span>${x.zv?[...Array(+x.sets||0)].map((_,n)=>`<div class="row"><span>Set ${n+1}</span>${inp(k+'.'+n,res,s.type==='T'?'sec':'rep')}${inp(k+'.'+n+'.kg',res,'kg')}<span class="mut">kg zavorra</span></div>`).join(''):`<div class="row">${[...Array(+x.sets||0)].map((_,n)=>inp(k+'.'+n,res,'Set '+(n+1)+(s.type==='T'?' sec':''))).join('')}</div>`}</div>`;
@@ -137,18 +138,21 @@ function schede(){
  const rec=(path,v,l)=>`<label>${l} <input type="number" min="0" class="n" placeholder="sec" value="${+v||''}" onchange="${path}=+this.value"></label>`;
  return `<section><div class="row"><input class="g" value="${esc(ed.n)}" aria-label="Nome scheda" onchange="ed.n=this.value"><label>Giorno <input class="n" value="${esc(ed.g)}" onchange="ed.g=this.value"></label></div>
  ${ed.slots.map((s,i)=>`<div class="slot"><div class="row"><select aria-label="Modalità" onchange="ed.slots[${i}].type=this.value;render()">${Object.keys(NAMES).map(t=>`<option value="${t}" ${t===s.type?'selected':''}>${NAMES[t]}</option>`).join('')}</select>
- ${s.type==='SS'?num(`ed.slots[${i}].sets`,s.sets||3,'Serie')+rec(`ed.slots[${i}].rsr`,s.rsr,'Recupero tra le serie (secondi)'):!serie(s)?num(`ed.slots[${i}].min`,s.min||10,'Minuti'):''}${i?btn('↑ Su',`moveSlot(${i},-1)`):''}${i<ed.slots.length-1?btn('↓ Giù',`moveSlot(${i},1)`):''}${del(`ed.slots.splice(${i},1);render()`,'Togli slot')}</div>
+ ${s.type==='SS'?num(`ed.slots[${i}].sets`,s.sets||3,'Serie')+rec(`ed.slots[${i}].rsr`,s.rsr,'Recupero tra le serie (secondi)'):s.type==='EMOM'?num(`ed.slots[${i}].giri`,s.giri||3,'Giri')+`<span class="mut">${s.items.length*(s.giri||3)} minuti</span>`:!serie(s)?num(`ed.slots[${i}].min`,s.min||10,'Minuti'):''}${i?btn('↑ Su',`moveSlot(${i},-1)`):''}${i<ed.slots.length-1?btn('↓ Giù',`moveSlot(${i},1)`):''}${del(`ed.slots.splice(${i},1);render()`,'Togli slot')}</div>
  ${s.items.map((x,j)=>`<div class="row"><b class="g">${esc(exOf(x.ex).n)}</b>${btn('✕',`ed.slots[${i}].items.splice(${j},1);render()`)}</div>
- <div class="row"><label><input type="checkbox" ${x.zv?'checked':''} onchange="ed.slots[${i}].items[${j}].zv=this.checked;render()"> Zavorrato</label>${serie(s)?num(`ed.slots[${i}].items[${j}].sets`,x.sets,'Set'):''}<label>${s.type==='T'?'Secondi':'Rep/tempo'} <input class="n" value="${esc(x.reps)}" onchange="ed.slots[${i}].items[${j}].reps=this.value"></label></div>
+ <div class="row"><label><input type="checkbox" ${x.zv?'checked':''} onchange="ed.slots[${i}].items[${j}].zv=this.checked;render()"> Zavorrato</label>${serie(s)?num(`ed.slots[${i}].items[${j}].sets`,x.sets,'Set'):''}<label>${s.type==='T'?'Tempo di esecuzione (s)':'Rep/tempo'} <input class="n" value="${esc(x.reps)}" onchange="ed.slots[${i}].items[${j}].reps=this.value"></label></div>
  ${serie(s)?`<div class="row">${rec(`ed.slots[${i}].items[${j}].rs`,x.rs,'Recupero tra le serie (secondi)')}</div>`:''}
  <div class="row"><input class="g" placeholder="Note (es. presa supina)" aria-label="Note" value="${esc(x.note)}" onchange="ed.slots[${i}].items[${j}].note=this.value"></div>`).join('<hr>')}
- <div class="row"><input class="g" id="add${i}" list="exl" placeholder="Scegli o scrivi un esercizio"><label><input type="checkbox" id="mo${i}"> Zavorrato</label>${btn('Aggiungi',`addItem(${i})`)}</div>${i<ed.slots.length-1?`<div class="row">${rec(`ed.slots[${i}].rs`,s.rs,'Recupero dopo lo slot (s)')}</div>`:''}</div>`).join('')}
+ <div class="row"><select class="g" id="add${i}" aria-label="Esercizio" onchange="addItem(${i})"><option value="">Scegli un esercizio</option>${sorted().map(e=>`<option>${esc(e.n)}</option>`).join('')}</select></div>
+ <div class="row"><input class="g" id="new${i}" placeholder="oppure scrivine uno nuovo">${btn('Aggiungi',`addItem(${i})`)}</div>${i<ed.slots.length-1?`<div class="row">${rec(`ed.slots[${i}].rs`,s.rs,'Recupero dopo lo slot (s)')}</div>`:''}</div>`).join('')}
  <datalist id="exl">${sorted().map(e=>`<option value="${esc(e.n)}">`).join('')}</datalist>
- <div class="row">${btn('Aggiungi slot',"ed.slots.push({type:'SR',min:10,items:[]});render()")}${btn('Salva scheda','saveSc()','pri')}${btn('Annulla','ed=null;render()')}</div></section>`}
-function moveSlot(i,d){const a=ed.slots;[a[i],a[i+d]]=[a[i+d],a[i]];render()}
+ <div class="row">${btn('Aggiungi slot',"addSlot()")}${btn('Salva scheda','saveSc()','pri')}${btn('Annulla','ed=null;render()')}</div></section>`}
+function moveSlot(i,d){flush();const a=ed.slots;[a[i],a[i+d]]=[a[i+d],a[i]];render()}
 const sorted=()=>[...db.ex].sort((a,b)=>a.n.localeCompare(b.n,'it',{sensitivity:'base'}));
-function addItem(i){const n=$('add'+i).value.trim();if(!n)return;let e=db.ex.find(x=>x.n.toLowerCase()===n.toLowerCase());if(!e){db.ex.push(e={id:uid(),n});save()}ed.slots[i].items.push({ex:e.id,sets:3,reps:'8',zv:$('mo'+i).checked});render()}
-function saveSc(){if(ed.slots.some(s=>s.type==='SS'&&s.items.length<2))return alertMsg('Un superset richiede almeno due esercizi.'),scrollTo(0,0);db.sc=db.sc.some(s=>s.id===ed.id)?db.sc.map(s=>s.id===ed.id?ed:s):db.sc.concat(ed);ed=null;commit()}
+const flush=()=>ed.slots.forEach((_,i)=>$('new'+i)?.value.trim()&&addItem(i,true));
+function addSlot(){flush();ed.slots.push({type:'SR',min:10,items:[]});render()}
+function addItem(i,quiet){const n=$('new'+i).value.trim()||$('add'+i).value;if(!n)return alertMsg('Scegli o scrivi un esercizio.'),scrollTo(0,0);let e=db.ex.find(x=>x.n.toLowerCase()===n.toLowerCase());if(!e){db.ex.push(e={id:uid(),n});save()}ed.slots[i].items.push({ex:e.id,sets:3,reps:'8',zv:false});if(!quiet)render()}
+function saveSc(){flush();if(ed.slots.some(s=>s.type==='SS'&&s.items.length<2))return alertMsg('Un superset richiede almeno due esercizi.'),scrollTo(0,0);db.sc=db.sc.some(s=>s.id===ed.id)?db.sc.map(s=>s.id===ed.id?ed:s):db.sc.concat(ed);ed=null;commit()}
 
 /* ESERCIZI */
 function esercizi(){const row=(e,id)=>`<div class="row"><input class="g" id="en${id}" placeholder="Nome (obbligatorio)" value="${esc(e.n)}">${btn(id?'Salva':'Aggiungi esercizio',`saveEx(${id})`,id?'':'pri')}${id?del(`db.ex=db.ex.filter(x=>x.id!==${id});commit()`):''}</div>`;
