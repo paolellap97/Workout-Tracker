@@ -37,8 +37,8 @@ table{width:100%;border-collapse:collapse;font-size:.85rem;text-align:right}td,t
 .big{font:700 5rem/1.1 Bahnschrift,"Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;text-align:center}
 .work{background:var(--acc);color:var(--card);border-radius:8px}.rest{background:#2e7d4f;color:var(--card);border-radius:8px}
 </style></head><body>
-<header><h1>🏋️ Ghisa Workout <small style="font-size:.8rem">v3</small></h1>
-<button onclick="theme()">Tema</button><button onclick="exp()">Esporta</button><button onclick="imp.click()">Importa</button>
+<header><h1>🏋️ Ghisa Workout <small style="font-size:.8rem">v10</small></h1>
+<button onclick="theme()">Tema</button><button onclick="xlOpen=!xlOpen;go()">Excel</button><button onclick="clOpen=!clOpen;go()">Backup</button><button onclick="exp()">Esporta</button><button onclick="imp.click()">Importa</button>
 <input type="file" id="imp" accept=".json" hidden onchange="load(this)"></header>
 <main id="main"></main>
 <nav id="nav"></nav>
@@ -50,7 +50,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let seq=Date.now();const uid=()=>++seq,today=()=>iso(new Date());
 const empty=()=>({w:[],ex:[],sc:[],log:{}});
 function demo(){const t=today(),o=empty();o.demo=true;
- [[20,'07:30',78.4],[18,'19:10',79.2],[13,'07:20',78.1],[11,'14:00',78.8],[6,'07:40',77.9],[4,'19:30',78.6],[1,'07:15',77.6]].forEach(([n,h,kg])=>o.w.push({id:uid(),d:add(t,-n),t:h,kg}));
+ [[20,'07:30',78.4],[18,'19:10',79.2],[13,'07:20',78.1],[11,'14:00',78.8],[6,'07:40',77.9],[4,'19:30',78.6],[1,'07:15',77.6]].forEach(([n,h,kg])=>o.w.push({id:uid(),d:add(t,-n),t:h,kg,sv:h<'09'}));
  o.ex=[{id:1,n:'PULLUP'},{id:2,n:'DIP'},{id:3,n:'SQUAT'},{id:4,n:'PUSHUP'}];
  o.sc=[{id:5,n:'Scheda 1',g:'A',slots:[{type:'SR',items:[{ex:1,sets:3,reps:'5',zv:true,note:'presa supina'},{ex:2,sets:3,reps:'8'}]},{type:'AMRAP',min:10,items:[{ex:4,reps:'10'},{ex:3,reps:'15'}]}]},
   {id:6,n:'Scheda 1',g:'B',slots:[{type:'EMOM',min:10,items:[{ex:3,reps:'8'},{ex:4,reps:'12'}]}]}];
@@ -59,7 +59,7 @@ function demo(){const t=today(),o=empty();o.demo=true;
 let db,warn='';
 try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){warn='Memoria del browser non disponibile o dati illeggibili.'}
 db=db||demo();
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){warn='Salvataggio non riuscito: usa Esporta per non perdere i dati.'}}
+function save(){xlSync();cloudSync();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){warn='Salvataggio non riuscito: usa Esporta per non perdere i dati.'}}
 let tab='peso',sub='cal',month=today().slice(0,7),sel=today(),filt='',ed=null,pesEdit=null;
 const go=()=>{render();scrollTo(0,0)},commit=()=>{save();render()};
 function ask(b,fn){if(b.dataset.ok)return fn();const t=b.textContent;b.dataset.ok=1;b.textContent='Confermi?';setTimeout(()=>{delete b.dataset.ok;b.textContent=t},3000)}
@@ -67,8 +67,12 @@ const btn=(label,act,cls='')=>`<button class="${cls}" onclick="${act}">${label}<
 const del=(act,label='Elimina')=>btn(label,`ask(this,()=>{${act}})`);
 
 /* PESO */
-const BANDS=[['Mattina','#d98c00'],['Pomeriggio','#0f8f7e'],['Sera','#c2448f'],['Notte','#4b74d9']];
-const band=t=>{const h=+t.slice(0,2);return h>=5&&h<12?0:h>=12&&h<18?1:h>=18&&h<23?2:3};
+const BANDS=[['Appena sveglio','#ff7a1a','Svegl.'],['Mattina','#c9a000','Matt.'],['Pomeriggio','#0f8f7e','Pom.'],['Sera','#4b74d9','Sera']];
+const band=w=>{const h=+w.t.slice(0,2);return w.sv?0:h>=5&&h<12?1:h>=12&&h<18?2:3};
+const lines=()=>db.lines||[0];
+const SYM=['●','▲','■','◆'];
+const mark=(b,x,y,c)=>[`<circle cx="${x}" cy="${y}" r="4"`,`<polygon points="${x},${y-5} ${x+5},${y+4} ${x-5},${y+4}"`,`<rect x="${x-4}" y="${y-4}" width="8" height="8"`,`<polygon points="${x},${y-5.5} ${x+5.5},${y} ${x},${y+5.5} ${x-5.5},${y}"`][b]+` fill="${c}"/>`;
+function toggleLine(b){db.lines=lines().includes(b)?lines().filter(x=>x!==b):lines().concat(b);save();$('ch').innerHTML=chart()}
 const monday=s=>add(s,-((pd(s).getDay()+6)%7));
 const it=s=>pd(s).toLocaleDateString('it-IT',{day:'numeric',month:'short'});
 function peso(){
@@ -78,22 +82,23 @@ function peso(){
  return `<section><h2>${f.id?'Modifica pesata':'Nuova pesata'}</h2><div class="row">
  <input type="date" id="wd" class="g" value="${f.d}"><input type="time" id="wt" value="${f.t}">
  <input type="number" id="wk" class="n" step="0.1" min="1" inputmode="decimal" placeholder="kg" value="${f.kg}">
- ${btn('Salva pesata','saveW()','pri')}${f.id?btn('Annulla','pesEdit=null;render()'):''}</div></section>
- <section><h2>Media settimanale per fascia (kg)</h2>${chart()}</section>
+ <label class="g"><input type="checkbox" id="wsv" ${f.sv?'checked':''}> Appena sveglio</label>${btn('Salva pesata','saveW()','pri')}${f.id?btn('Annulla','pesEdit=null;render()'):''}</div></section>
+ <section><h2>Media settimanale per fascia (kg)</h2><div id="ch">${chart()}</div></section>
  <section><h2>Pesate</h2><div class="row"><input type="date" class="g" value="${filt}" onchange="filt=this.value;render()">${btn('Tutte',"filt='';render()")}</div>
- ${list.map(w=>{const head=w.d!==last?`<p><b>${it(last=w.d)} ${w.d.slice(0,4)}</b></p>`:'';return head+`<div class="row"><span class="g">${w.t}, ${BANDS[band(w.t)][0]}: <b>${+w.kg} kg</b></span>${btn('Modifica',`pesEdit={...db.w.find(x=>x.id===${+w.id})};go()`)}${del(`db.w=db.w.filter(x=>x.id!==${+w.id});commit()`)}</div>`}).join('')||'<p class="mut">Nessuna pesata. Aggiungine una qui sopra.</p>'}</section>`}
+ ${list.map(w=>{const head=w.d!==last?`<p><b>${it(last=w.d)} ${w.d.slice(0,4)}</b></p>`:'';return head+`<div class="row"><span class="g">${w.t}, ${BANDS[band(w)][0]}: <b>${+w.kg} kg</b></span>${btn('Modifica',`pesEdit={...db.w.find(x=>x.id===${+w.id})};go()`)}${del(`db.w=db.w.filter(x=>x.id!==${+w.id});commit()`)}</div>`}).join('')||'<p class="mut">Nessuna pesata. Aggiungine una qui sopra.</p>'}</section>`}
 function saveW(){const d=$('wd').value,t=$('wt').value,kg=+$('wk').value;if(!d||!t||!(kg>0))return alertMsg('Inserisci data, ora e peso.');
- const w={id:pesEdit?.id||uid(),d,t,kg};db.w=db.w.filter(x=>x.id!==w.id).concat(w);pesEdit=null;commit()}
+ const w={id:pesEdit?.id||uid(),d,t,kg,sv:$('wsv').checked};db.w=db.w.filter(x=>x.id!==w.id).concat(w);pesEdit=null;commit()}
 function chart(){
  if(!db.w.length)return '<p class="mut">Il grafico compare dopo la prima pesata.</p>';
  const end=monday(db.w.map(w=>w.d).sort().pop()),weeks=[...Array(8)].map((_,i)=>add(end,(i-7)*7));
- const data=BANDS.map((_,b)=>weeks.map(m=>{const v=db.w.filter(w=>band(w.t)===b&&monday(w.d)===m).map(w=>+w.kg);return v.length?v.reduce((a,c)=>a+c)/v.length:null}));
- const all=data.flat().filter(v=>v!==null),lo=Math.min(...all)-.5,hi=Math.max(...all)+.5;
+ const data=BANDS.map((_,b)=>weeks.map(m=>{const v=db.w.filter(w=>band(w)===b&&monday(w.d)===m).map(w=>+w.kg);return v.length?v.reduce((a,c)=>a+c)/v.length:null}));
+ const on=lines(),shown=data.filter((_,b)=>on.includes(b)).flat().filter(v=>v!==null),all=shown.length?shown:data.flat().filter(v=>v!==null),lo=Math.min(...all)-.5,hi=Math.max(...all)+.5;
  const x=i=>40+i*40,y=v=>150-(v-lo)/(hi-lo)*135;
  let s=[lo,(lo+hi)/2,hi].map(v=>`<line x1="34" x2="335" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="2" y="${y(v)+3}">${v.toFixed(1)}</text>`).join('');
  s+=weeks.map((m,i)=>`<text x="${x(i)}" y="${i%2?178:167}" text-anchor="middle">${it(m)}</text>`).join('');
- data.forEach((vals,b)=>{const c=BANDS[b][1];let path='',prev=false;vals.forEach((v,i)=>{if(v===null){prev=false;return}path+=(prev?'L':'M')+x(i)+' '+y(v);prev=true;s+=`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${c}"/>`});s+=`<path d="${path}" fill="none" stroke="${c}" stroke-width="2"/>`});
- return `<svg viewBox="0 0 340 184" role="img" aria-label="Andamento del peso">${s}</svg><table><tr><th>Settimana</th>${BANDS.map(b=>`<th style="color:${b[1]}">${b[0].slice(0,4)}.</th>`).join('')}</tr>
+ data.forEach((vals,b)=>{if(!on.includes(b))return;const c=BANDS[b][1];let path='',prev=false;vals.forEach((v,i)=>{if(v===null){prev=false;return}path+=(prev?'L':'M')+x(i)+' '+y(v);prev=true;s+=mark(b,x(i),y(v),c)});s+=`<path d="${path}" fill="none" stroke="${c}" stroke-width="2"/>`});
+ const keys=`<div class="row">${BANDS.map((b,i)=>`<button aria-pressed="${on.includes(i)}" style="border:2px solid ${b[1]};${on.includes(i)?`background:${b[1]};color:#111`:''}" onclick="toggleLine(${i})">${SYM[i]} ${b[0]}</button>`).join('')}</div>`;
+ return keys+`<svg viewBox="0 0 340 184" role="img" aria-label="Andamento del peso">${s}</svg><table><tr><th>Settimana</th>${BANDS.map((b,i)=>`<th style="color:${b[1]}">${SYM[i]} ${b[2]}</th>`).join('')}</tr>
  ${weeks.map((m,i)=>data.some(d=>d[i]!==null)?`<tr><td>${it(m)}</td>${data.map(d=>`<td>${d[i]===null?'–':d[i].toFixed(1)}</td>`).join('')}</tr>`:'').join('')}</table>`}
 
 /* CALENDARIO */
@@ -119,10 +124,11 @@ function assign(){const s=db.sc.find(x=>x.id===+$('pick').value);db.log[sel]={na
 const inp=(k,res,ph,cls='n')=>`<input class="${cls}" placeholder="${ph}" aria-label="${ph}" value="${esc(res[k])}" oninput="setR('${k}',this.value)">`;
 const restTxt=x=>x===''||x==null||isNaN(x)?'':x>60?'oltre il minuto':'recupero '+(60-x)+' s';
 function setR(k,v){db.log[sel].res[k]=v;save();document.querySelector(`[data-d="${sel}"]`)?.classList.toggle('done',trained(sel));const r=$('r'+k);if(r)r.textContent=restTxt(v)}
-const NAMES={SR:'Set e rep',T:'A tempo',AMRAP:'AMRAP',EMOM:'EMOM',SS:'Superset'},serie=s=>s.type==='SR'||s.type==='T';
+const NAMES={SR:'Set e rep',T:'A tempo',AMRAP:'AMRAP',EMOM:'EMOM',SS:'Superset'},serie=s=>s.type==='SR';
 function logSlot(s,i,res){
  if(s.type==='SS'){const n=+s.sets||3;return `<div class="slot"><h2>Superset, ${n} serie${s.rsr?', rec. '+(+s.rsr)+' s':''}</h2>${[...Array(n)].map((_,r)=>`<p><b>Serie ${r+1}</b></p>`+s.items.map((x,j)=>{const k=i+'.'+j+'.'+r;return `<div class="row"><span class="g">${exLabel(x)} × ${esc(x.reps)}</span>${inp(k,res,'fatte')}${x.zv?inp(k+'.kg',res,'kg zavorra'):''}</div>`}).join('')).join('')}</div>`}
  if(s.type==='EMOM'){const n=+s.giri||3,len=s.items.length;return `<div class="slot"><h2>EMOM, ${n} giri (${n*len} minuti)</h2>${[...Array(n)].map((_,r)=>`<p><b>Giro ${r+1}</b></p>`+s.items.map((x,j)=>{const k=i+'.'+j+'.'+r;if(!r&&res[k]==null&&res[i+'.'+j]!=null)res[k]=res[i+'.'+j];return `<div class="row"><span class="g">Minuto ${r*len+j+1}: ${esc(x.reps)} × ${exLabel(x)}</span>${inp(k,res,'sec')}<span class="mut" id="r${k}">${restTxt(res[k])}</span>${x.zv?inp(k+'.kg',res,'kg zavorra'):''}</div>`}).join('')).join('')}</div>`}
+ if(s.type==='T')return `<div class="slot"><h2>A tempo</h2>${s.items.map((x,j)=>{const k=i+'.'+j;if(res[k]==null&&res[k+'.0']!=null)res[k]=res[k+'.0'];return `<div class="row"><span class="g">${exLabel(x)}: ${esc(x.reps)} s</span>${inp(k,res,'sec')}${x.zv?inp(k+'.kg',res,'kg zavorra'):''}</div>`}).join('')}</div>`;
  const title=serie(s)?NAMES[s.type]:s.type+', '+(+s.min)+' minuti';
  return `<div class="slot"><h2>${title}</h2>${s.items.map((x,j)=>{const k=i+'.'+j;
   if(serie(s))return `<div>${exLabel(x)} <span class="mut">${+x.sets}×${esc(x.reps)}${s.type==='T'?' s':''}${x.rs?', rec. '+(+x.rs)+' s tra le serie':''}</span>${x.zv?[...Array(+x.sets||0)].map((_,n)=>`<div class="row"><span>Set ${n+1}</span>${inp(k+'.'+n,res,s.type==='T'?'sec':'rep')}${inp(k+'.'+n+'.kg',res,'kg')}<span class="mut">kg zavorra</span></div>`).join(''):`<div class="row">${[...Array(+x.sets||0)].map((_,n)=>inp(k+'.'+n,res,'Set '+(n+1)+(s.type==='T'?' sec':''))).join('')}</div>`}</div>`;
@@ -138,21 +144,21 @@ function schede(){
  const rec=(path,v,l)=>`<label>${l} <input type="number" min="0" class="n" placeholder="sec" value="${+v||''}" onchange="${path}=+this.value"></label>`;
  return `<section><div class="row"><input class="g" value="${esc(ed.n)}" aria-label="Nome scheda" onchange="ed.n=this.value"><label>Giorno <input class="n" value="${esc(ed.g)}" onchange="ed.g=this.value"></label></div>
  ${ed.slots.map((s,i)=>`<div class="slot"><div class="row"><select aria-label="Modalità" onchange="ed.slots[${i}].type=this.value;render()">${Object.keys(NAMES).map(t=>`<option value="${t}" ${t===s.type?'selected':''}>${NAMES[t]}</option>`).join('')}</select>
- ${s.type==='SS'?num(`ed.slots[${i}].sets`,s.sets||3,'Serie')+rec(`ed.slots[${i}].rsr`,s.rsr,'Recupero tra le serie (secondi)'):s.type==='EMOM'?num(`ed.slots[${i}].giri`,s.giri||3,'Giri')+`<span class="mut">${s.items.length*(s.giri||3)} minuti</span>`:!serie(s)?num(`ed.slots[${i}].min`,s.min||10,'Minuti'):''}${i?btn('↑ Su',`moveSlot(${i},-1)`):''}${i<ed.slots.length-1?btn('↓ Giù',`moveSlot(${i},1)`):''}${del(`ed.slots.splice(${i},1);render()`,'Togli slot')}</div>
+ ${s.type==='SS'?num(`ed.slots[${i}].sets`,s.sets||3,'Serie')+rec(`ed.slots[${i}].rsr`,s.rsr,'Recupero tra le serie (secondi)'):s.type==='EMOM'?num(`ed.slots[${i}].giri`,s.giri||3,'Giri')+`<span class="mut">${s.items.length*(s.giri||3)} minuti</span>`:s.type==='AMRAP'?num(`ed.slots[${i}].min`,s.min||10,'Minuti'):''}${i?btn('↑ Su',`moveSlot(${i},-1)`):''}${i<ed.slots.length-1?btn('↓ Giù',`moveSlot(${i},1)`):''}${del(`ed.slots.splice(${i},1);render()`,'Togli slot')}</div>
  ${s.items.map((x,j)=>`<div class="row"><b class="g">${esc(exOf(x.ex).n)}</b>${btn('✕',`ed.slots[${i}].items.splice(${j},1);render()`)}</div>
  <div class="row"><label><input type="checkbox" ${x.zv?'checked':''} onchange="ed.slots[${i}].items[${j}].zv=this.checked;render()"> Zavorrato</label>${serie(s)?num(`ed.slots[${i}].items[${j}].sets`,x.sets,'Set'):''}<label>${s.type==='T'?'Tempo di esecuzione (s)':'Rep/tempo'} <input class="n" value="${esc(x.reps)}" onchange="ed.slots[${i}].items[${j}].reps=this.value"></label></div>
  ${serie(s)?`<div class="row">${rec(`ed.slots[${i}].items[${j}].rs`,x.rs,'Recupero tra le serie (secondi)')}</div>`:''}
  <div class="row"><input class="g" placeholder="Note (es. presa supina)" aria-label="Note" value="${esc(x.note)}" onchange="ed.slots[${i}].items[${j}].note=this.value"></div>`).join('<hr>')}
- <div class="row"><select class="g" id="add${i}" aria-label="Esercizio" onchange="addItem(${i})"><option value="">Scegli un esercizio</option>${sorted().map(e=>`<option>${esc(e.n)}</option>`).join('')}</select></div>
- <div class="row"><input class="g" id="new${i}" placeholder="oppure scrivine uno nuovo">${btn('Aggiungi',`addItem(${i})`)}</div>${i<ed.slots.length-1?`<div class="row">${rec(`ed.slots[${i}].rs`,s.rs,'Recupero dopo lo slot (s)')}</div>`:''}</div>`).join('')}
+ ${s.type==='T'&&s.items.length?'':`<div class="row"><select class="g" id="add${i}" aria-label="Esercizio" onchange="addItem(${i})"><option value="">Scegli un esercizio</option>${sorted().map(e=>`<option>${esc(e.n)}</option>`).join('')}</select></div>
+ <div class="row"><input class="g" id="new${i}" placeholder="oppure scrivine uno nuovo">${btn('Aggiungi',`addItem(${i})`)}</div>`}${i<ed.slots.length-1?`<div class="row">${rec(`ed.slots[${i}].rs`,s.rs,'Recupero dopo lo slot (s)')}</div>`:''}</div>`).join('')}
  <datalist id="exl">${sorted().map(e=>`<option value="${esc(e.n)}">`).join('')}</datalist>
  <div class="row">${btn('Aggiungi slot',"addSlot()")}${btn('Salva scheda','saveSc()','pri')}${btn('Annulla','ed=null;render()')}</div></section>`}
 function moveSlot(i,d){flush();const a=ed.slots;[a[i],a[i+d]]=[a[i+d],a[i]];render()}
 const sorted=()=>[...db.ex].sort((a,b)=>a.n.localeCompare(b.n,'it',{sensitivity:'base'}));
 const flush=()=>ed.slots.forEach((_,i)=>$('new'+i)?.value.trim()&&addItem(i,true));
 function addSlot(){flush();ed.slots.push({type:'SR',min:10,items:[]});render()}
-function addItem(i,quiet){const n=$('new'+i).value.trim()||$('add'+i).value;if(!n)return alertMsg('Scegli o scrivi un esercizio.'),scrollTo(0,0);let e=db.ex.find(x=>x.n.toLowerCase()===n.toLowerCase());if(!e){db.ex.push(e={id:uid(),n});save()}ed.slots[i].items.push({ex:e.id,sets:3,reps:'8',zv:false});if(!quiet)render()}
-function saveSc(){flush();if(ed.slots.some(s=>s.type==='SS'&&s.items.length<2))return alertMsg('Un superset richiede almeno due esercizi.'),scrollTo(0,0);db.sc=db.sc.some(s=>s.id===ed.id)?db.sc.map(s=>s.id===ed.id?ed:s):db.sc.concat(ed);ed=null;commit()}
+function addItem(i,quiet){if(ed.slots[i].type==='T'&&ed.slots[i].items.length)return;const n=$('new'+i).value.trim()||$('add'+i).value;if(!n)return alertMsg('Scegli o scrivi un esercizio.'),scrollTo(0,0);let e=db.ex.find(x=>x.n.toLowerCase()===n.toLowerCase());if(!e){db.ex.push(e={id:uid(),n});save()}ed.slots[i].items.push({ex:e.id,sets:3,reps:'8',zv:false});if(!quiet)render()}
+function saveSc(){flush();if(ed.slots.some(s=>s.type==='T'&&s.items.length>1))return alertMsg('Uno slot A tempo può avere un solo esercizio: togli quelli in più.'),scrollTo(0,0);if(ed.slots.some(s=>s.type==='SS'&&s.items.length<2))return alertMsg('Un superset richiede almeno due esercizi.'),scrollTo(0,0);db.sc=db.sc.some(s=>s.id===ed.id)?db.sc.map(s=>s.id===ed.id?ed:s):db.sc.concat(ed);ed=null;commit()}
 
 /* ESERCIZI */
 function esercizi(){const row=(e,id)=>`<div class="row"><input class="g" id="en${id}" placeholder="Nome (obbligatorio)" value="${esc(e.n)}">${btn(id?'Salva':'Aggiungi esercizio',`saveEx(${id})`,id?'':'pri')}${id?del(`db.ex=db.ex.filter(x=>x.id!==${id});commit()`):''}</div>`;
@@ -185,6 +191,109 @@ function tick(){
  if($('cdv'))$('cdv').textContent=cd.left?mmss(cd.left):'Fine';
  if($('tbv')){$('tbv').className=s.ph==='Lavoro'?'work':s.ph==='Recupero'?'rest':'';$('tbv').innerHTML=`<div style="text-align:center">${s.ph}, round ${s.r} di ${tb.rounds}</div><div class="big">${mmss(s.left)}</div>`}}
 
+/* EXCEL */
+let xlH=null,xlOk=false,xlOpen=false,xlInfo='',xlFound=null,xlTimer=0,xlQueue=Promise.resolve();
+const CRC=[...Array(256)].map((_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
+const crc=b=>{let c=-1;for(const x of b)c=CRC[(c^x)&255]^(c>>>8);return (c^-1)>>>0};
+function zip(files){const enc=new TextEncoder(),parts=[],dir=[];let off=0;
+ const rec=(n,fields)=>{const a=new Uint8Array(n),v=new DataView(a.buffer);fields.forEach(([at,val,len])=>len===4?v.setUint32(at,val,true):v.setUint16(at,val,true));return a};
+ for(const [name,text] of files){const nm=enc.encode(name),d=enc.encode(text),c=crc(d);
+  parts.push(rec(30,[[0,0x04034b50,4],[4,20],[12,33],[14,c,4],[18,d.length,4],[22,d.length,4],[26,nm.length]]),nm,d);
+  dir.push(rec(46,[[0,0x02014b50,4],[4,20],[6,20],[14,33],[16,c,4],[20,d.length,4],[24,d.length,4],[28,nm.length],[42,off,4]]),nm);off+=30+nm.length+d.length}
+ const size=dir.reduce((a,x)=>a+x.length,0);
+ return new Blob([...parts,...dir,rec(22,[[0,0x06054b50,4],[8,files.length],[10,files.length],[12,size,4],[16,off,4]])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+const num=v=>v!=null&&String(v).trim()!==''&&!isNaN(String(v).replace(',','.'))?+String(v).replace(',','.'):v??'';
+function sheets(){
+ const W=[['Data','Ora','Peso kg','Appena sveglio'],...[...db.w].sort((a,b)=>(a.d+a.t).localeCompare(b.d+b.t)).map(w=>[w.d,w.t,+w.kg,w.sv?'Sì':'No'])];
+ const A=[['Data','Scheda','Slot','Modalità','Esercizio','Note','Serie/giro','Valore','Kg zavorra']];
+ Object.keys(db.log).sort().forEach(d=>{const L=db.log[d],R=L.res;L.slots.forEach((s,i)=>{const head=[d,L.name,i+1,NAMES[s.type]];
+  s.items.forEach((x,j)=>{const re=new RegExp(`^${i}\\.${j}(\\.\\d+)?(\\.kg)?$`),found=[...new Set(Object.keys(R).filter(k=>re.test(k)&&String(R[k]).trim()).map(k=>k.replace(/\.kg$/,'')))].sort();
+   found.forEach(k=>{const n=k.split('.')[2];A.push([...head,exOf(x.ex).n,x.note||'',n===undefined?'':+n+1,num(R[k]),num(R[k+'.kg'])])})});
+  if(s.type==='AMRAP'&&(R[i+'.r']||R[i+'.n']))A.push([...head,'Round completati',R[i+'.n']||'','',num(R[i+'.r']),''])})});
+ const S=[['Scheda','Giorno','Slot','Modalità','Esercizio','Zavorrato','Rep/tempo','Set','Note']];
+ db.sc.forEach(c=>c.slots.forEach((s,i)=>s.items.forEach(x=>S.push([c.n,c.g,i+1,NAMES[s.type],exOf(x.ex).n,x.zv?'Sì':'No',num(x.reps),s.type==='SR'?+x.sets:s.type==='SS'?+s.sets||3:'',x.note||'']))));
+ return [['Pesate',W],['Allenamenti',A],['Schede',S],['Backup',JSON.stringify(db).match(/[\s\S]{1,30000}/gu).map(c=>[c])]]}
+function xlsx(){const X='<?xml version="1.0" encoding="UTF-8"?>',M='http://schemas.openxmlformats.org/',T='application/vnd.openxmlformats-officedocument.spreadsheetml.',all=sheets();
+ const cell=v=>typeof v==='number'&&isFinite(v)?`<c><v>${v}</v></c>`:`<c t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
+ return zip([['[Content_Types].xml',`${X}<Types xmlns="${M}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${T}sheet.main+xml"/>${all.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="${T}worksheet+xml"/>`).join('')}</Types>`],
+  ['_rels/.rels',`${X}<Relationships xmlns="${M}package/2006/relationships"><Relationship Id="rId1" Type="${M}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+  ['xl/workbook.xml',`${X}<workbook xmlns="${M}spreadsheetml/2006/main" xmlns:r="${M}officeDocument/2006/relationships"><sheets>${all.map(([n],i)=>`<sheet name="${n}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+  ['xl/_rels/workbook.xml.rels',`${X}<Relationships xmlns="${M}package/2006/relationships">${all.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${M}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}</Relationships>`],
+  ...all.map(([,rows],i)=>[`xl/worksheets/sheet${i+1}.xml`,`${X}<worksheet xmlns="${M}spreadsheetml/2006/main"><sheetData>${rows.map(r=>`<row>${r.map(cell).join('')}</row>`).join('')}</sheetData></worksheet>`])])}
+// null = file vuoto; errore = file non creato da questa app
+async function readBackup(file){
+ const b=new Uint8Array(await file.arrayBuffer());if(!b.length)return null;
+ const v=new DataView(b.buffer),u16=p=>v.getUint16(p,true),u32=p=>v.getUint32(p,true),td=new TextDecoder(),files={};
+ let e=b.length-22;while(e>=0&&u32(e)!==0x06054b50)e--;if(e<0)throw 0;
+ for(let p=u32(e+16),n=u16(e+10);n--;p+=46+u16(p+28)+u16(p+30)+u16(p+32)){const h=u32(p+42),at=h+30+u16(h+26)+u16(h+28);files[td.decode(b.slice(p+46,p+46+u16(p+28)))]={m:u16(p+10),data:b.slice(at,at+u32(p+20))}}
+ const xml=async n=>{const f=files[n];if(!f)return null;const t=f.m?await new Response(new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text():td.decode(f.data);return new DOMParser().parseFromString(t,'application/xml')};
+ const tags=(d,t)=>d?[...d.getElementsByTagNameNS('*',t)]:[];
+ const sh=tags(await xml('xl/workbook.xml'),'sheet').find(x=>x.getAttribute('name')==='Backup');if(!sh)throw 0;
+ const rel=tags(await xml('xl/_rels/workbook.xml.rels'),'Relationship').find(x=>x.getAttribute('Id')===sh.getAttribute('r:id'));
+ const shared=tags(await xml('xl/sharedStrings.xml'),'si').map(x=>x.textContent);
+ const o=JSON.parse(tags(await xml('xl/'+rel.getAttribute('Target').replace(/^\/?(xl\/)?/,'')),'c').map(c=>c.getAttribute('t')==='s'?shared[+c.textContent]:c.textContent).join(''));
+ if(!Array.isArray(o.w)||!Array.isArray(o.ex)||!Array.isArray(o.sc)||!o.log)throw 0;return o}
+function idb(val){return new Promise((ok,ko)=>{const r=indexedDB.open('ghisa-file',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onerror=()=>ko(r.error);
+ r.onsuccess=()=>{const tx=r.result.transaction('h','readwrite'),st=tx.objectStore('h'),q=val===undefined?st.get('f'):st.put(val,'f');tx.oncomplete=()=>ok(q.result);tx.onerror=()=>ko(tx.error)}})}
+const stamp=()=>new Date().toLocaleTimeString('it-IT');
+function xlStatus(t){xlInfo=t;const el=$('xls');if(el)el.textContent=t}
+function xlWrite(){clearTimeout(xlTimer);xlTimer=0;if(!xlH||!xlOk)return xlQueue;
+ return xlQueue=xlQueue.then(async()=>{try{const w=await xlH.createWritable();await w.write(xlsx());await w.close();xlStatus('Salvato alle '+stamp())}catch(e){xlOk=false;xlStatus('Scrittura non riuscita. Riattiva o ricollega il file.');render()}})}
+function xlSync(){if(!xlH||!xlOk)return;clearTimeout(xlTimer);xlTimer=setTimeout(xlWrite,1200)}
+async function xlPick(create){
+ if(!window.showSaveFilePicker)return alertMsg('Questo browser non permette di scrivere file. Serve Chrome aggiornato.');
+ const types=[{description:'Excel',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}];
+ try{const h=create?await showSaveFilePicker({suggestedName:'ghisa-workout.xlsx',types}):(await showOpenFilePicker({types}))[0];
+  if(await h.requestPermission({mode:'readwrite'})!=='granted')return alertMsg('Permesso di scrittura non concesso.');
+  let data;try{data=await readBackup(await h.getFile())}catch(e){return alertMsg('Questo file non è stato creato da Ghisa: non lo modifico. Scegline un altro o creane uno nuovo.')}
+  xlH=h;xlOk=true;xlFound=null;idb(h).catch(()=>{});
+  if(data){if(db.w.length||db.ex.length||db.sc.length){xlOk=false;xlFound=data;return render()}return xlUse(data)}
+  await xlWrite();render()}catch(e){if(e.name!=='AbortError')alertMsg('Non riesco a collegare il file.')}}
+function xlUse(data){if(data){db=data;ed=pesEdit=null}xlFound=null;xlOk=true;save();xlWrite();render()}
+async function xlResume(){try{if(await xlH.requestPermission({mode:'readwrite'})==='granted'){if(xlFound!==null)return;xlOk=true;await xlWrite();render()}}catch(e){alertMsg('File non disponibile: ricollegalo.')}}
+function xlPanel(){
+ if(xlFound)return `<section><h2>Il file contiene già dei dati</h2><p>Quali vuoi tenere?</p><div class="row">${btn('Quelli del file','xlUse(xlFound)','pri')}${del('xlUse()','Quelli dell’app (sovrascrive il file)')}</div></section>`;
+ if(!xlOpen)return xlH&&!xlOk?`<section><div class="row"><span class="g">Salvataggio su Excel in pausa.</span>${btn('Riattiva','xlResume()','pri')}</div></section>`:'';
+ return `<section><h2>File Excel</h2><p>${xlH?esc(xlH.name)+': '+(xlOk?'collegato':'in pausa'):'Nessun file collegato.'}</p><p class="mut" id="xls">${esc(xlInfo)}</p><div class="row">${btn('Crea nuovo file','xlPick(true)','pri')}${btn('Usa file esistente','xlPick(false)')}${xlH&&!xlOk?btn('Riattiva','xlResume()'):''}</div></section>`}
+idb().then(async h=>{if(!h)return;xlH=h;xlOk=await h.queryPermission({mode:'readwrite'})==='granted';render();xlSync()}).catch(()=>{});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&xlTimer)xlWrite()});
+
+/* BACKUP SU DRIVE */
+const CKEY=KEY+'-cloud';
+let cl={url:'',token:'',dirty:false,last:0},clOpen=false,clInfo='',clTimer=0,clVer=0,clBusy=false;
+try{cl={...cl,...JSON.parse(localStorage.getItem(CKEY))}}catch(e){}
+const clStore=()=>{try{localStorage.setItem(CKEY,JSON.stringify(cl))}catch(e){}};
+const clEmpty=()=>!(db.w.length||db.ex.length||db.sc.length||Object.keys(db.log).length);
+function clStatus(t){clInfo=t;const el=$('cls');if(el)el.textContent=t}
+async function clCall(body){const r=await fetch(cl.url,{method:'POST',body:JSON.stringify({token:cl.token,...body})});const o=await r.json();if(!o.ok)throw new Error(o.error);return o}
+async function clSend(){clearTimeout(clTimer);
+ if(!cl.url||!cl.dirty||clBusy)return;
+ if(db.demo)return clStatus('Cancella i dati di esempio per avviare il backup.');
+ if(clEmpty())return clStatus('Collegamento salvato: nessun dato da copiare per ora.');
+ clBusy=true;const ver=clVer;
+ try{const o=await clCall({action:'save',data:db,sheets:sheets().slice(0,3)});cl.sheet=o.sheet||'';cl.last=Date.now();cl.dirty=ver!==clVer;clStore();clStatus(o.sheet?'Drive e Google Sheet aggiornati alle '+stamp():'Copia su Drive fatta, Google Sheet non scritto: '+(o.sheetError||'aggiorna lo script'));if(o.sheet&&clOpen)render()}
+ catch(e){clStatus('Backup non riuscito ('+e.message+'). Riproverò.')}
+ clBusy=false;if(cl.dirty&&ver!==clVer)clLater()}
+const clLater=()=>{clearTimeout(clTimer);clTimer=setTimeout(clSend,5000)};
+function cloudSync(){clVer++;if(!cl.url)return;cl.dirty=true;clStore();clLater()}
+function clSetup(){const url=$('clu').value.trim(),token=$('clt').value;
+ if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)||!token)return alertMsg('Inserisci l’indirizzo che finisce con /exec e la parola segreta.'),scrollTo(0,0);
+ cl={url,token,dirty:true,last:0};clStore();clStatus('Collegamento in corso…');render();clSend()}
+async function clRestore(){try{clStatus('Scarico la copia…');const o=(await clCall({action:'restore'})).data;
+ if(!Array.isArray(o.w)||!Array.isArray(o.ex)||!Array.isArray(o.sc)||!o.log)throw new Error('copia non valida');
+ db=o;ed=pesEdit=null;msg='Dati ripristinati da Drive.';commit();scrollTo(0,0)}catch(e){clStatus('Ripristino non riuscito: '+e.message)}}
+function clPanel(){
+ const old=cl.url&&cl.dirty&&Date.now()-cl.last>6048e5;
+ if(!clOpen)return old&&!db.demo&&!clEmpty()?`<section><div class="row"><span class="g">Backup su Drive non aggiornato.</span>${btn('Controlla','clOpen=true;go()')}</div></section>`:'';
+ return `<section><h2>Backup su Google Drive</h2><p class="mut" id="cls">${esc(clInfo||(cl.last?'Ultima copia: '+new Date(cl.last).toLocaleString('it-IT'):'Nessuna copia ancora.'))}</p>
+ ${cl.sheet?`<p><a href="${esc(cl.sheet)}" target="_blank" rel="noopener" style="color:var(--acc)">Apri il Google Sheet</a></p>`:''}
+ <div class="row"><input class="g" id="clu" type="url" placeholder="Indirizzo web app (…/exec)" value="${esc(cl.url)}"></div><div class="row"><input class="g" id="clt" type="password" placeholder="Parola segreta" value="${esc(cl.token)}"></div>
+ <div class="row">${btn('Salva collegamento','clSetup()','pri')}${cl.url?btn('Copia adesso','cl.dirty=true;clSend()')+del('clRestore()','Ripristina da Drive')+del("cl={url:'',token:'',dirty:false,last:0};clStore();render()",'Scollega'):''}</div></section>`}
+addEventListener('online',clSend);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clSend()});
+navigator.storage?.persist?.().catch(()=>{});
+setTimeout(clSend,1500);
+
 /* GENERALE */
 let msg='';
 function alertMsg(t){msg=t;render()}
@@ -196,6 +305,7 @@ function render(){
  $('nav').innerHTML=[['peso','Peso'],['allen','Calendario allenamenti'],['timer','Timer']].map(([k,l])=>btn(l,`tab='${k}';go()`,tab===k?'on':'')).join('');
  let h=warn||msg?`<section role="status">${warn||msg}</section>`:'';msg='';
  if(db.demo)h+=`<section><div class="row"><span class="g mut">Stai vedendo dati di esempio.</span>${del('db=empty();ed=pesEdit=null;commit()','Cancella gli esempi')}</div></section>`;
+ h+=xlPanel()+clPanel();
  if(tab==='allen')h+=`<div class="row">${[['cal','Calendario'],['sc','Schede'],['ex','Esercizi']].map(([k,l])=>btn(l,`sub='${k}';go()`,'g '+(sub===k?'on':''))).join('')}</div>`+(sub==='cal'?calendar():sub==='sc'?schede():esercizi());
  else h+=tab==='peso'?peso():timer();
  $('main').innerHTML=h;tick()}
