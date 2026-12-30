@@ -37,8 +37,8 @@ table{width:100%;border-collapse:collapse;font-size:.85rem;text-align:right}td,t
 .big{font:700 5rem/1.1 Bahnschrift,"Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;text-align:center}
 .work{background:var(--acc);color:var(--card);border-radius:8px}.rest{background:#2e7d4f;color:var(--card);border-radius:8px}
 </style></head><body>
-<header><h1>🏋️ Ghisa Workout <small style="font-size:.8rem">v10</small></h1>
-<button onclick="theme()">Tema</button><button onclick="xlOpen=!xlOpen;go()">Excel</button><button onclick="clOpen=!clOpen;go()">Backup</button><button onclick="exp()">Esporta</button><button onclick="imp.click()">Importa</button>
+<header><h1>🏋️ Ghisa Workout <small style="font-size:.8rem">v11</small></h1>
+<button onclick="theme()">Tema</button><button onclick="xlOpen=!xlOpen;go()">Excel</button><button onclick="clOpen=!clOpen;go()">Fogli</button><button onclick="exp()">Esporta</button><button onclick="imp.click()">Importa</button>
 <input type="file" id="imp" accept=".json" hidden onchange="load(this)"></header>
 <main id="main"></main>
 <nav id="nav"></nav>
@@ -258,7 +258,7 @@ function xlPanel(){
 idb().then(async h=>{if(!h)return;xlH=h;xlOk=await h.queryPermission({mode:'readwrite'})==='granted';render();xlSync()}).catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&xlTimer)xlWrite()});
 
-/* BACKUP SU DRIVE */
+/* GOOGLE FOGLI */
 const CKEY=KEY+'-cloud';
 let cl={url:'',token:'',dirty:false,last:0},clOpen=false,clInfo='',clTimer=0,clVer=0,clBusy=false;
 try{cl={...cl,...JSON.parse(localStorage.getItem(CKEY))}}catch(e){}
@@ -271,7 +271,7 @@ async function clSend(){clearTimeout(clTimer);
  if(db.demo)return clStatus('Cancella i dati di esempio per avviare il backup.');
  if(clEmpty())return clStatus('Collegamento salvato: nessun dato da copiare per ora.');
  clBusy=true;const ver=clVer;
- try{const o=await clCall({action:'save',data:db,sheets:sheets().slice(0,3)});cl.sheet=o.sheet||'';cl.last=Date.now();cl.dirty=ver!==clVer;clStore();clStatus(o.sheet?'Drive e Google Sheet aggiornati alle '+stamp():'Copia su Drive fatta, Google Sheet non scritto: '+(o.sheetError||'aggiorna lo script'));if(o.sheet&&clOpen)render()}
+ try{const o=await clCall({action:'save',data:db,sheets:sheets().slice(0,3)});cl.sheet=o.sheet||'';cl.last=Date.now();cl.dirty=ver!==clVer;clStore();clStatus(o.sheet?'Google Fogli aggiornato alle '+stamp():'Aggiorna lo script su Google Fogli.');if(o.sheet&&clOpen)render()}
  catch(e){clStatus('Backup non riuscito ('+e.message+'). Riproverò.')}
  clBusy=false;if(cl.dirty&&ver!==clVer)clLater()}
 const clLater=()=>{clearTimeout(clTimer);clTimer=setTimeout(clSend,5000)};
@@ -279,16 +279,17 @@ function cloudSync(){clVer++;if(!cl.url)return;cl.dirty=true;clStore();clLater()
 function clSetup(){const url=$('clu').value.trim(),token=$('clt').value;
  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)||!token)return alertMsg('Inserisci l’indirizzo che finisce con /exec e la parola segreta.'),scrollTo(0,0);
  cl={url,token,dirty:true,last:0};clStore();clStatus('Collegamento in corso…');render();clSend()}
-async function clRestore(){try{clStatus('Scarico la copia…');const o=(await clCall({action:'restore'})).data;
+async function clRestore(){try{clStatus('Scarico la copia…');const o=(await clCall({action:'restore',day:$('cld')?.value||''})).data;
  if(!Array.isArray(o.w)||!Array.isArray(o.ex)||!Array.isArray(o.sc)||!o.log)throw new Error('copia non valida');
- db=o;ed=pesEdit=null;msg='Dati ripristinati da Drive.';commit();scrollTo(0,0)}catch(e){clStatus('Ripristino non riuscito: '+e.message)}}
+ db=o;ed=pesEdit=null;msg='Dati ripristinati da Google Fogli.';commit();scrollTo(0,0)}catch(e){clStatus('Ripristino non riuscito: '+e.message)}}
 function clPanel(){
  const old=cl.url&&cl.dirty&&Date.now()-cl.last>6048e5;
- if(!clOpen)return old&&!db.demo&&!clEmpty()?`<section><div class="row"><span class="g">Backup su Drive non aggiornato.</span>${btn('Controlla','clOpen=true;go()')}</div></section>`:'';
- return `<section><h2>Backup su Google Drive</h2><p class="mut" id="cls">${esc(clInfo||(cl.last?'Ultima copia: '+new Date(cl.last).toLocaleString('it-IT'):'Nessuna copia ancora.'))}</p>
- ${cl.sheet?`<p><a href="${esc(cl.sheet)}" target="_blank" rel="noopener" style="color:var(--acc)">Apri il Google Sheet</a></p>`:''}
+ if(!clOpen)return old&&!db.demo&&!clEmpty()?`<section><div class="row"><span class="g">Google Fogli non aggiornato.</span>${btn('Controlla','clOpen=true;go()')}</div></section>`:'';
+ return `<section><h2>Google Fogli</h2><p class="mut" id="cls">${esc(clInfo||(cl.last?'Ultima copia: '+new Date(cl.last).toLocaleString('it-IT'):'Nessuna copia ancora.'))}</p>
+ ${cl.sheet?`<p><a href="${esc(cl.sheet)}" target="_blank" rel="noopener" style="color:var(--acc)">Apri il foglio</a></p>`:''}
  <div class="row"><input class="g" id="clu" type="url" placeholder="Indirizzo web app (…/exec)" value="${esc(cl.url)}"></div><div class="row"><input class="g" id="clt" type="password" placeholder="Parola segreta" value="${esc(cl.token)}"></div>
- <div class="row">${btn('Salva collegamento','clSetup()','pri')}${cl.url?btn('Copia adesso','cl.dirty=true;clSend()')+del('clRestore()','Ripristina da Drive')+del("cl={url:'',token:'',dirty:false,last:0};clStore();render()",'Scollega'):''}</div></section>`}
+ ${cl.url?`<div class="row"><label>Ripristina la copia del <input type="date" id="cld"></label><span class="mut">vuoto = ultima</span></div>`:''}
+ <div class="row">${btn('Salva collegamento','clSetup()','pri')}${cl.url?btn('Copia adesso','cl.dirty=true;clSend()')+del('clRestore()','Ripristina')+del("cl={url:'',token:'',dirty:false,last:0};clStore();render()",'Scollega'):''}</div></section>`}
 addEventListener('online',clSend);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clSend()});
 navigator.storage?.persist?.().catch(()=>{});
