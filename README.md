@@ -72,22 +72,17 @@ Tocca **Excel** in alto, poi **Crea nuovo file** (la prima volta) oppure **Usa f
 - Fogli: `Pesate`, `Allenamenti`, `Schede` e `Backup` (usato per ricaricare i dati: non modificarlo).
 - L'app riscrive tutto il file: le modifiche fatte a mano in Excel vengono perse. Per analisi e grafici lavora su una copia.
 
-## Backup automatico su Google Drive
-Ogni modifica viene copiata, quando sei online, nella cartella **Ghisa Backup** del tuo Drive: l'ultima versione più una al giorno per 60 giorni.
+## Copia automatica su Google Fogli
+L'app accede al tuo account Google e scrive sul foglio `Pesate`, `Allenamenti`, `Schede`, `Backup` (ultima copia) e `Storico` (una copia al giorno, 60 giorni).
 
-Lo script tiene aggiornato anche il Google Sheet **Ghisa Workout** (fogli `Pesate`, `Allenamenti`, `Schede`) nella stessa cartella: se non c’è lo crea. Quei tre fogli vengono riscritti a ogni modifica; grafici e calcoli vanno in fogli aggiuntivi.
+**Configurazione**
+1. In Google Cloud abilita **Google Sheets API** e crea un ID cliente OAuth di tipo **Applicazione web**, con origine `https://TUO-UTENTE.github.io`.
+2. Crea un foglio Google vuoto.
+3. Nell'app tocca **Fogli**, inserisci ID cliente, link del foglio e, se vuoi il rinnovo automatico, il segreto client. Poi **Salva e accedi**.
 
-**Configurazione (una volta sola, meglio da computer)**
-1. Su <https://script.google.com> crea un **Nuovo progetto** e incolla il contenuto di `backup-drive.gs`.
-2. Sostituisci `CAMBIAMI` con una parola segreta lunga e salva.
-3. **Esegui il deployment → Nuovo deployment → App web**. Esegui come: **Me**. Chi ha accesso: **Chiunque**.
-4. Autorizza l'accesso a Drive (per un tuo script Google mostra l'avviso di app non verificata: **Avanzate → Vai al progetto**).
-5. Copia l'indirizzo che finisce con `/exec`.
-6. Nell'app tocca **Backup**, incolla indirizzo e parola segreta, poi **Salva collegamento**.
+ID, segreto e accesso restano solo nel browser: non scriverli nei file caricati su GitHub. I fogli dell'app vengono riscritti a ogni modifica.
 
-Chi conosce indirizzo e parola segreta può leggere e scrivere i backup: non caricarli su GitHub.
-
-**Telefono nuovo:** configura il collegamento e tocca **Ripristina da Drive** prima di inserire dati. Per una versione più vecchia, scarica il file da Drive e usa **Importa**.
+**Telefono nuovo:** collega il foglio e usa **Ripristina**.
 
 ## Struttura
 

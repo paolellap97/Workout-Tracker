@@ -5,6 +5,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <title>Ghisa, diario di allenamento</title>
 <style>
 :root{--bg:#f5f3f0;--card:#fff;--ink:#22262a;--mut:#6b6660;--line:#dedad4;--acc:#b34700;--red:#c62828;--blue:#1d5fc4;--head:#22262a;color-scheme:light}
@@ -37,7 +38,7 @@ table{width:100%;border-collapse:collapse;font-size:.85rem;text-align:right}td,t
 .big{font:700 5rem/1.1 Bahnschrift,"Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;text-align:center}
 .work{background:var(--acc);color:var(--card);border-radius:8px}.rest{background:#2e7d4f;color:var(--card);border-radius:8px}
 </style></head><body>
-<header><h1>🏋️ Ghisa Workout <small style="font-size:.8rem">v11</small></h1>
+<header><h1>🏋️ Ghisa Workout <small style="font-size:.8rem">v12</small></h1>
 <button onclick="theme()">Tema</button><button onclick="xlOpen=!xlOpen;go()">Excel</button><button onclick="clOpen=!clOpen;go()">Fogli</button><button onclick="exp()">Esporta</button><button onclick="imp.click()">Importa</button>
 <input type="file" id="imp" accept=".json" hidden onchange="load(this)"></header>
 <main id="main"></main>
@@ -259,38 +260,76 @@ idb().then(async h=>{if(!h)return;xlH=h;xlOk=await h.queryPermission({mode:'read
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&xlTimer)xlWrite()});
 
 /* GOOGLE FOGLI */
-const CKEY=KEY+'-cloud';
-let cl={url:'',token:'',dirty:false,last:0},clOpen=false,clInfo='',clTimer=0,clVer=0,clBusy=false;
+const CKEY=KEY+'-google',SCOPE='https://www.googleapis.com/auth/spreadsheets',TOKURL='https://oauth2.googleapis.com/token';
+let cl={cid:'',sid:'',sec:'',rt:'',tok:'',exp:0,dirty:false,last:0},clOpen=false,clInfo='',clTimer=0,clVer=0,clBusy=false;
 try{cl={...cl,...JSON.parse(localStorage.getItem(CKEY))}}catch(e){}
 const clStore=()=>{try{localStorage.setItem(CKEY,JSON.stringify(cl))}catch(e){}};
 const clEmpty=()=>!(db.w.length||db.ex.length||db.sc.length||Object.keys(db.log).length);
+const linked=()=>cl.cid&&cl.sid, logged=()=>(cl.tok&&Date.now()<cl.exp-60000)||(cl.rt&&cl.sec);
 function clStatus(t){clInfo=t;const el=$('cls');if(el)el.textContent=t}
-async function clCall(body){const r=await fetch(cl.url,{method:'POST',body:JSON.stringify({token:cl.token,...body})});const o=await r.json();if(!o.ok)throw new Error(o.error);return o}
-async function clSend(){clearTimeout(clTimer);
- if(!cl.url||!cl.dirty||clBusy)return;
- if(db.demo)return clStatus('Cancella i dati di esempio per avviare il backup.');
- if(clEmpty())return clStatus('Collegamento salvato: nessun dato da copiare per ora.');
+function setTok(j){cl.tok=j.access_token;cl.exp=Date.now()+(+j.expires_in||3600)*1000;if(j.refresh_token)cl.rt=j.refresh_token;clStore()}
+async function tokenPost(p){const r=await fetch(TOKURL,{method:'POST',body:new URLSearchParams(p)}),j=await r.json();if(!r.ok||j.error){const e=new Error(j.error_description||j.error);e.code=j.error;throw e}return j}
+async function getToken(){
+ if(cl.tok&&Date.now()<cl.exp-60000)return cl.tok;
+ if(cl.rt&&cl.sec){try{setTok(await tokenPost({grant_type:'refresh_token',refresh_token:cl.rt,client_id:cl.cid,client_secret:cl.sec}));return cl.tok}
+  catch(e){if(e.code==='invalid_grant'){cl.rt='';clStore()}throw e}}
+ throw new Error('serve l’accesso a Google')}
+// va chiamata direttamente da un tocco, altrimenti il popup viene bloccato
+function clLogin(){
+ const o=window.google?.accounts?.oauth2;if(!o)return clStatus('Accesso Google non caricato: controlla la connessione e riprova.');
+ const fail=e=>{clOpen=true;clInfo='Accesso non riuscito: '+(e?.type||e?.error||e?.message||'popup chiuso');render()};
+ const done=()=>{clInfo=cl.sec&&!cl.rt?'Collegato per circa un’ora. Per il rinnovo automatico rimuovi l’accesso dell’app in myaccount.google.com/permissions e accedi di nuovo.':'Accesso eseguito.';render();clSend()};
+ const base={client_id:cl.cid,scope:SCOPE,error_callback:fail};
+ if(cl.sec)o.initCodeClient({...base,ux_mode:'popup',callback:async r=>{if(r.error)return fail(r);try{setTok(await tokenPost({grant_type:'authorization_code',code:r.code,client_id:cl.cid,client_secret:cl.sec,redirect_uri:'postmessage'}));done()}catch(e){fail(e)}}}).requestCode();
+ else o.initTokenClient({...base,callback:r=>{if(r.error)return fail(r);setTok(r);done()}}).requestAccessToken({prompt:''})}
+async function api(path,body,method){
+ const r=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+cl.sid+path,{method:method||(body?'POST':'GET'),body:body&&JSON.stringify(body),headers:{Authorization:'Bearer '+await getToken(),'Content-Type':'application/json'}});
+ const j=await r.json().catch(()=>({}));if(!r.ok){if(r.status===401){cl.tok='';clStore()}throw new Error(j.error?.message||'errore '+r.status)}return j}
+const tabs=async()=>(await api('?fields=sheets.properties(sheetId,title,gridProperties)')).sheets.map(s=>s.properties);
+const read=async name=>(await api('/values/'+name)).values||[];
+const cut=t=>t.match(/[\s\S]{1,45000}/gu);
+async function writeAll(force){
+ let list=await tabs();const names=list.map(p=>p.title),mine=names.includes('Backup');
+ // non scrivere in un foglio usato per altro
+ if(!mine&&(list.length>1||(await read(`'${names[0].replace(/'/g,"''")}'`)).length))throw new Error('il foglio non è vuoto e non è di Ghisa: creane uno nuovo');
+ const last=mine?(await read('Backup')).map(r=>r[0]).join(''):'',history=names.includes('Storico')?await read('Storico'):[],text=JSON.stringify(db);
+ if(!force&&!cl.last&&last&&last!==text)throw new Error('il foglio contiene già una copia: usa Ripristina oppure Copia adesso per sovrascriverla');
+ const n=new Date(),day=iso(n),keep=history.filter(r=>r[0]!==day);
+ if(last&&text.length<last.length/2)keep.push(['salvato '+day+' '+stamp(),...cut(last)]);
+ keep.push([day,...cut(text)]);keep.sort((a,b)=>b[0].localeCompare(a[0]));
+ const data=[...sheets().slice(0,3),['Backup',cut(text).map(c=>[c])],['Storico',keep.slice(0,60)]];
+ const add=data.filter(([t])=>!names.includes(t)).map(([title])=>({addSheet:{properties:{title}}}));
+ if(add.length){await api(':batchUpdate',{requests:add});list=await tabs()}
+ await api(':batchUpdate',{requests:data.map(([t,rows])=>{const p=list.find(x=>x.title===t),g=p.gridProperties;return{updateSheetProperties:{properties:{sheetId:p.sheetId,gridProperties:{rowCount:Math.max(g.rowCount,rows.length+1),columnCount:Math.max(g.columnCount,...rows.map(r=>r.length))}},fields:'gridProperties(rowCount,columnCount)'}}})});
+ await api('/values:batchClear',{ranges:data.map(d=>d[0])});
+ await api('/values:batchUpdate',{valueInputOption:'RAW',data:data.map(([t,values])=>({range:t+'!A1',values}))})}
+async function clSend(force){clearTimeout(clTimer);
+ if(!linked()||!cl.dirty||clBusy||!logged())return;
+ if(db.demo)return clStatus('Cancella i dati di esempio per avviare la copia.');
+ if(clEmpty())return clStatus('Foglio collegato: nessun dato da copiare per ora.');
  clBusy=true;const ver=clVer;
- try{const o=await clCall({action:'save',data:db,sheets:sheets().slice(0,3)});cl.sheet=o.sheet||'';cl.last=Date.now();cl.dirty=ver!==clVer;clStore();clStatus(o.sheet?'Google Fogli aggiornato alle '+stamp():'Aggiorna lo script su Google Fogli.');if(o.sheet&&clOpen)render()}
- catch(e){clStatus('Backup non riuscito ('+e.message+'). Riproverò.')}
- clBusy=false;if(cl.dirty&&ver!==clVer)clLater()}
+ try{await writeAll(force===true);cl.last=Date.now();cl.dirty=ver!==clVer;clStore();clStatus('Google Fogli aggiornato alle '+stamp())}
+ catch(e){clStatus('Copia non riuscita: '+e.message)}
+ clBusy=false;if(ver!==clVer)clLater()}
 const clLater=()=>{clearTimeout(clTimer);clTimer=setTimeout(clSend,5000)};
-function cloudSync(){clVer++;if(!cl.url)return;cl.dirty=true;clStore();clLater()}
-function clSetup(){const url=$('clu').value.trim(),token=$('clt').value;
- if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)||!token)return alertMsg('Inserisci l’indirizzo che finisce con /exec e la parola segreta.'),scrollTo(0,0);
- cl={url,token,dirty:true,last:0};clStore();clStatus('Collegamento in corso…');render();clSend()}
-async function clRestore(){try{clStatus('Scarico la copia…');const o=(await clCall({action:'restore',day:$('cld')?.value||''})).data;
+function cloudSync(){clVer++;if(!linked())return;cl.dirty=true;clStore();clLater()}
+function clSetup(){const cid=$('clc').value.trim(),link=$('clu').value.trim(),sec=$('clk').value.trim(),sid=(link.match(/\/d\/([\w-]+)/)||[])[1]||link;
+ if(!cid.endsWith('.apps.googleusercontent.com')||!/^[\w-]{20,}$/.test(sid))return alertMsg('Controlla ID cliente e link del foglio.'),scrollTo(0,0);
+ cl={cid,sid,sec,rt:'',tok:'',exp:0,dirty:true,last:0};clStore();clLogin()}
+async function clRestore(){try{const day=$('cld').value;clStatus('Leggo il foglio…');
+ const text=day?((await read('Storico')).find(r=>r[0]===day)||[]).slice(1).join(''):(await read('Backup')).map(r=>r[0]).join('');
+ if(!text)throw new Error('nessuna copia trovata');const o=JSON.parse(text);
  if(!Array.isArray(o.w)||!Array.isArray(o.ex)||!Array.isArray(o.sc)||!o.log)throw new Error('copia non valida');
- db=o;ed=pesEdit=null;msg='Dati ripristinati da Google Fogli.';commit();scrollTo(0,0)}catch(e){clStatus('Ripristino non riuscito: '+e.message)}}
+ db=o;ed=pesEdit=null;cl.last=Date.now();msg='Dati ripristinati da Google Fogli.';commit();scrollTo(0,0)}catch(e){clStatus('Ripristino non riuscito: '+e.message)}}
+const field=(id,ph,v,type='text')=>`<div class="row"><input class="g" id="${id}" type="${type}" placeholder="${ph}" aria-label="${ph}" autocomplete="off" value="${esc(v)}"></div>`;
 function clPanel(){
- const old=cl.url&&cl.dirty&&Date.now()-cl.last>6048e5;
- if(!clOpen)return old&&!db.demo&&!clEmpty()?`<section><div class="row"><span class="g">Google Fogli non aggiornato.</span>${btn('Controlla','clOpen=true;go()')}</div></section>`:'';
+ if(!clOpen)return linked()&&cl.dirty&&!logged()&&!db.demo&&!clEmpty()?`<section><div class="row"><span class="g">Google Fogli: copia in attesa.</span>${btn('Ricollega','clLogin()','pri')}</div></section>`:'';
  return `<section><h2>Google Fogli</h2><p class="mut" id="cls">${esc(clInfo||(cl.last?'Ultima copia: '+new Date(cl.last).toLocaleString('it-IT'):'Nessuna copia ancora.'))}</p>
- ${cl.sheet?`<p><a href="${esc(cl.sheet)}" target="_blank" rel="noopener" style="color:var(--acc)">Apri il foglio</a></p>`:''}
- <div class="row"><input class="g" id="clu" type="url" placeholder="Indirizzo web app (…/exec)" value="${esc(cl.url)}"></div><div class="row"><input class="g" id="clt" type="password" placeholder="Parola segreta" value="${esc(cl.token)}"></div>
- ${cl.url?`<div class="row"><label>Ripristina la copia del <input type="date" id="cld"></label><span class="mut">vuoto = ultima</span></div>`:''}
- <div class="row">${btn('Salva collegamento','clSetup()','pri')}${cl.url?btn('Copia adesso','cl.dirty=true;clSend()')+del('clRestore()','Ripristina')+del("cl={url:'',token:'',dirty:false,last:0};clStore();render()",'Scollega'):''}</div></section>`}
-addEventListener('online',clSend);
+ ${field('clc','ID cliente OAuth',cl.cid)}${field('clu','Link o ID del foglio',cl.sid)}${field('clk','Segreto client (facoltativo, per restare collegato)',cl.sec,'password')}
+ <div class="row">${btn('Salva e accedi','clSetup()','pri')}${linked()?btn('Accedi','clLogin()'):''}</div>
+ ${linked()?`<p><a href="https://docs.google.com/spreadsheets/d/${esc(cl.sid)}" target="_blank" rel="noopener" style="color:var(--acc)">Apri il foglio</a></p><div class="row"><label>Copia del <input type="date" id="cld"></label><span class="mut">vuoto = ultima</span></div>
+ <div class="row">${btn('Copia adesso','cl.dirty=true;clSend(true)')}${del('clRestore()','Ripristina')}${del("Object.assign(cl,{sec:'',rt:'',tok:'',exp:0});clStore();render()",'Esci da Google')}</div>`:''}</section>`}
+addEventListener('online',()=>clSend());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clSend()});
 navigator.storage?.persist?.().catch(()=>{});
 setTimeout(clSend,1500);
